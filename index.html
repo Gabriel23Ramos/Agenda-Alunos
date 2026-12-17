@@ -303,6 +303,7 @@ textarea.ctl { resize: vertical; min-height: 84px; }
 .kv dt { color: var(--muted); }
 .kv dd { margin: 0; overflow-wrap: anywhere; }
 .foot { color: var(--muted); font-size: 12px; }
+.foot-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px; }
 .toast { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(18px + env(safe-area-inset-bottom, 0px)); background: var(--ink); color: var(--ink-fg); padding: 10px 18px; border-radius: 12px; z-index: 40; max-width: calc(100% - 32px); font-weight: 500; animation: rise .2s ease both; box-shadow: var(--shadow); }
 /* Celular */
 @media (max-width: 640px) {
@@ -1364,6 +1365,22 @@ textarea.ctl { resize: vertical; min-height: 84px; }
       return Promise.all(ps);
     }, 'Exemplos apagados');
 
+    const backup = () => {
+      try {
+        const n = new Date();
+        const out = { app: 'agenda-de-alunos', versao: 1, exportadoEm: n.toISOString() };
+        COLS.forEach((c) => { out[c] = data[c]; });
+        out.totais = {}; COLS.forEach((c) => { out.totais[c] = data[c].length; });
+        const blob = new Blob([JSON.stringify(out, null, 2)], { type: 'application/json' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url; a.download = 'backup-agenda-alunos-' + fmt(n) + '.json';
+        document.body.appendChild(a); a.click(); a.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 2000);
+        notify('Backup baixado (' + data.alunos.length + (data.alunos.length === 1 ? ' aluno' : ' alunos') + ')');
+      } catch (e) { notify('Não foi possível gerar o backup.'); }
+    };
+
     const temExemplos = data.alunos.some((a) => a.exemplo);
     const editAluno = editing && editing !== 'new' ? data.alunos.find((a) => a.id === editing) : null;
     const tabIdx = Math.max(0, TABS.findIndex((x) => x[0] === tab));
@@ -1397,7 +1414,8 @@ textarea.ctl { resize: vertical; min-height: 84px; }
       store.loaded && tab !== 'diario' && pend.length ? div({ className: 'banner pend-b' }, span(null, pend.length === 1 ? 'Você tem 1 aula para registrar.' : 'Você tem ' + pend.length + ' aulas para registrar.'), button({ className: 'btn small accent', onClick: () => goTab('diario') }, 'Registrar agora')) : null,
       temExemplos ? div({ className: 'banner' }, span(null, 'Você está vendo dados de exemplo.'), button({ className: 'btn small', onClick: clearExamples }, 'Apagar exemplos')) : null,
       div({ className: 'view', key: tab + (store.loaded ? 'l' : 'x') }, body),
-      div({ className: 'foot' }, store.status === 'cloud' ? 'Seus dados ficam salvos na sua conta e aparecem em qualquer aparelho.' : store.status === 'local' ? 'Seus dados ficam salvos só neste navegador. Se você limpar os dados do site, eles somem.' : ''),
+      div({ className: 'foot foot-row' }, span(null, store.status === 'cloud' ? 'Seus dados ficam salvos na sua conta e aparecem em qualquer aparelho.' : store.status === 'local' ? 'Seus dados ficam salvos só neste navegador. Se você limpar os dados do site, eles somem.' : ''),
+        store.loaded ? button({ className: 'btn small', onClick: backup, title: 'Baixa um arquivo .json com alunos, aulas, pagamentos e registros' }, '⬇ Fazer backup') : null),
       editing ? h(AlunoDrawer, { key: editing, prefill: editing === 'new' ? prefill : null, registros: data.registros, onEditRegistro: editRegistro, aluno: editAluno, eventos: data.eventos, pagamentos: data.pagamentos, onSave: saveAluno, onDelete: deleteAluno, onRemoveEvento: (e) => act(() => store.remove('eventos', e.id), 'Removido'), onClose: () => { setEditing(null); setPrefill(null); } }) : null,
       sheet ? h(LessonSheet, { l: sheet.l, d: sheet.d, notify, regMap, registros: data.registros, now, onRegistrar: (l, d) => openRegistro({ l, d, id: regId(l, d) }), onClose: () => setSheet(null), onFicha: (id) => { setSheet(null); setEditing(id); }, onConvert: (a) => { setSheet(null); setPrefill({ nome: a.nome, telefone: a.telefone || '', modalidade: a.modalidade || 'Presencial', local: a.local || '' }); setEditing('new'); }, onCancel: cancelLesson, onUndoCancel: (e) => { removeEvento(e); }, onRemoveEvento: removeEvento, onRemarcar: remarcar, onEditEvento: (e) => { setSheet(null); setAula({ evento: e }); } }) : null,
       regModal ? h(RegistroModal, { key: regModal.id, base: regModal, registros: data.registros, onSave: saveRegistro, onDelete: deleteRegistro, onClose: () => setRegModal(null) }) : null,
